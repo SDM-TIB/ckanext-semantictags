@@ -7,6 +7,7 @@ from ckan.lib.munge import munge_tag
 from ckan.plugins.toolkit import asbool
 
 from ckanext.semantictags.model.crud import OntologyManager, TagQuery, VocabularyQuery
+from ckanext.semantictags.model.umls_cache import UMLSCacheQuery, is_umls_enabled
 
 import redis
 
@@ -116,6 +117,7 @@ def resolve_vocab_tags(data_dict):
     if not vocab:
         return
 
+    umls_enabled = is_umls_enabled()
     resolved = []
     for tag in tags:
         if isinstance(tag, str):
@@ -123,13 +125,20 @@ def resolve_vocab_tags(data_dict):
         name = tag.get('name') or tag.get('display_name') or tag.get('label') or tag.get('value')
         if not name:
             continue
-        munged = munge_tag(name)
+
         tag = dict(tag)
-        tag['name'] = munged
+        munged = munge_tag(name)
         vocab_tag = TagQuery.read_name(munged, vocabulary_id=vocab.id)
         if vocab_tag:
+            tag['name'] = munged
             tag['id'] = vocab_tag.id
             tag['vocabulary_id'] = vocab.id
+        elif umls_enabled:
+            umls_row = UMLSCacheQuery.get_by_tag_name(name)
+            tag['name'] = umls_row.ckan_tag_name if umls_row else name
+        else:
+            tag['name'] = name
+
         resolved.append(tag)
 
     if resolved:
@@ -161,7 +170,7 @@ class LDM_tags_util:
     def create_vocabulary(self, vocabulary_name="", ontologies=None):
         log.debug('in create_vocabulary')
         vocabulary_name = self._check_vocabulary_name(vocabulary_name)
-        force_reload_vocabulary_tags = asbool(config.get(FORCE_RELOAD_KEY))
+        force_reload_vocabulary_tags = asbool(config.get(FORCE_RELOAD_KEY) or False)
         log.debug(f'Force reloading vocabulary {force_reload_vocabulary_tags}')
 
         if ontologies is None:
