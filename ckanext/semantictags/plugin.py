@@ -657,15 +657,15 @@ class LDMtagsPlugin(plugins.SingletonPlugin):
 
             available = get_available_ontologies()
             title_lookup = {o['id']: o['text'] for o in available}
-            preselected_ontologies = [{'id': oid, 'text': title_lookup.get(oid, oid)} for oid in (config.get(ONTOLOGIES_KEY) or '').strip().split() if oid]
+            preselected_ontologies = [{'id': oid, 'text': title_lookup.get(oid, oid)} for oid in config.get(ONTOLOGIES_KEY, '').strip().split() if oid]
 
             return toolkit.render('admin_semantictags.jinja2',
                                   extra_vars={
-                                      'ontologies': (config.get(ONTOLOGIES_KEY) or '').strip(),
+                                      'ontologies': config.get(ONTOLOGIES_KEY, '').strip(),
                                       'preselected_ontologies': preselected_ontologies,
-                                      'free_tags': (config.get(FREE_TAGS_KEY) or 'false').lower(),
-                                      'force_reload': (config.get(FORCE_RELOAD_KEY) or 'false').lower(),
-                                      'tag_suggest': (config.get(TAG_SUGGEST_KEY) or 'false').lower(),
+                                      'free_tags': config.get(FREE_TAGS_KEY, 'false').lower(),
+                                      'force_reload': config.get(FORCE_RELOAD_KEY, 'false').lower(),
+                                      'tag_suggest': config.get(TAG_SUGGEST_KEY, 'false').lower(),
                                       'freq': config.get(UPDATE_FREQUENCY_KEY),
                                   })
 
