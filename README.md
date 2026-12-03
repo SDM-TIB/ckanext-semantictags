@@ -68,13 +68,12 @@ To override `ckanext-scheming`'s built-in `tag_string_autocomplete` preset witho
 scheming.presets = ckanext.semantictags:presets.json ckanext.scheming:presets.json
 ```
 
-If your dataset schema does not use the `tag_string_autocomplete` preset, set the snippet directly on the `tag_string` field (resolved under `templates/scheming/form_snippets/`):
+If your dataset schema does not use the `tag_string_autocomplete` preset, set the snippet directly on the `tag_string` field:
 
-If you are using `ckanext-scheming`, change your `tag_string` field declaration to:
 ```yaml
 - field_name: tag_string
   label: Tags
-  form_snippet: form_snippets/semantictags_autocomplete.html
+  form_snippet: semantictags/form_snippets/semantictags_autocomplete.html
 ```
 
 ## UMLS Autocomplete and Caching
