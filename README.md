@@ -32,9 +32,9 @@ After installing the extension:
   - Default: (none — can be left empty to use UMLS only, or populated to combine TIB ontologies with UMLS)
 - `ckanext.semantictags.allow_free_tags` — whether to allow free-text tags in addition to ontology-based tags
   - Default: `false`
-- `ckanext.semantictags.force_reload` whether to force a reload of the ontologies on startup, instead of using the cached version
+- `ckanext.semantictags.force_reload` — whether to force a reload of the ontologies on startup, instead of using the cached version
   - Default: `false`
-- `ckanext.semantictags.tag_suggest` whether to use the [NFDI4Energy Annotator API](https://service.tib.eu/sandbox/nfdi4energyannotator/docs#/) for tag suggestions from the description
+- `ckanext.semantictags.tag_suggest` — whether to use the [NFDI4Energy Annotator API](https://service.tib.eu/sandbox/nfdi4energyannotator/docs#/) for tag suggestions from the description
   - Default: `false`
   - Note: Currently, only energy-related ontologies are supported
 - `CKAN__UMLS__ENABLED` (environment variable) / `ckan.umls.enabled` / `umls.enabled` (in `ckan.ini`) — enable or disable UMLS autocompletion, save-time caching, and term lookup
