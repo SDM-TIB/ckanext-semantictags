@@ -44,6 +44,20 @@ UMLS_IRI_PREFIX = 'http://linkedlifedata.com/resource/umls/id/'
 _INVALID_TAG_CHARS = re.compile(r'[^\w\s.\-]', re.UNICODE)
 _PENDING_UMLS_TTL = 3600  # 1 hour
 
+_PREFERRED_UMLS_ENG_SOURCES = (
+    'MSH',
+    'MEDLINEPLUS',
+    'NCI',
+    'NCI_NCI-GLOSS',
+    'CSP',
+    'HPO',
+    'SNOMEDCT_US',
+    'GO',
+    'OMIM',
+    'PDQ',
+)
+_FALLBACK_UMLS_ENG_SOURCES = set(_PREFERRED_UMLS_ENG_SOURCES)
+_umls_eng_sources_cache = None
 
 def _sanitize_tag_name(name, max_len=100):
     clean = _INVALID_TAG_CHARS.sub('', name or '')
@@ -102,6 +116,63 @@ def _persist_selected_umls_tags(data_dict):
             preferred_name=pending['preferred_name'],
             iri=pending['iri'],
         )
+
+def _get_umls_english_sources(api_key=None):
+    global _umls_eng_sources_cache
+    if _umls_eng_sources_cache is not None:
+        return _umls_eng_sources_cache
+
+    try:
+        resp = http_requests.get(
+            f'{UMLS_API_BASE}/metadata/current/sources',
+            params={'apiKey': api_key} if api_key else None,
+            timeout=5,
+        )
+        resp.raise_for_status()
+        sources = resp.json().get('result', [])
+        eng = {
+            item['abbreviation']
+            for item in sources
+            if isinstance(item, dict)
+            and item.get('abbreviation')
+            and (item.get('language') or {}).get('abbreviation') == 'ENG'
+        }
+        if eng:
+            _umls_eng_sources_cache = eng
+            return _umls_eng_sources_cache
+    except http_requests.RequestException as e:
+        log.debug(f'UMLS English sources metadata fetch failed: {e}')
+
+    return _FALLBACK_UMLS_ENG_SOURCES
+
+
+def _pick_umls_definition(defs, api_key=None):
+    valid = [
+        d for d in defs
+        if isinstance(d, dict) and (d.get('value') or '').strip()
+    ]
+    if not valid:
+        return ''
+
+    by_source = {}
+    for d in valid:
+        src = d.get('rootSource')
+        if src and src not in by_source:
+            by_source[src] = d['value'].strip()
+
+    # 1. Preferred English vocabularies in priority order
+    for src in _PREFERRED_UMLS_ENG_SOURCES:
+        if src in by_source:
+            return by_source[src]
+
+    # 2. Any other English UMLS source
+    eng_sources = _get_umls_english_sources(api_key=api_key)
+    for d in valid:
+        if d.get('rootSource') in eng_sources:
+            return d['value'].strip()
+
+    # 3. Fallback: first available definition in any language
+    return valid[0]['value'].strip()
 
 def _asbool_safe(value, default=False):
     if value is None or (isinstance(value, str) and not value.strip()):
@@ -240,13 +311,13 @@ def term_details(context, data_dict):
             try:
                 def_resp = http_requests.get(
                     f'{UMLS_API_BASE}/content/current/CUI/{cui}/definitions',
-                    params={'apiKey': api_key, 'pageSize': 1},
+                    params={'apiKey': api_key, 'pageSize': 100},
                     timeout=5,
                 )
                 if def_resp.ok:
                     defs = def_resp.json().get('result', [])
                     if isinstance(defs, list) and defs:
-                        definition = defs[0].get('value') or ''
+                        definition = _pick_umls_definition(defs, api_key=api_key)
                 elif def_resp.status_code != 404:
                     # Transient error (e.g., 500/429): keep None so we retry next time
                     definition = None
